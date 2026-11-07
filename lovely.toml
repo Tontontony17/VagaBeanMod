@@ -1,0 +1,81 @@
+# Debt pack 0.1.3: native purchase seams only. No CardArea replacement.
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 2147483640
+
+[[patches]]
+[patches.regex]
+target = "functions/button_callbacks.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>G\.FUNCS\.buy_from_shop = function\(e\)[\s\S]*?)G\.E_MANAGER:add_event\(Event\(\{\n[\t ]*trigger = 'after',\n[\t ]*delay = 0\.1,\n[\t ]*func = function\(\)'''
+payload = '''
+VB_DEBT_LP_013 = VB_DEBT_LP_013 or {}
+VB_DEBT_LP_013.event = 13
+function VB_DEBT_EVENT_013(card, ev)
+    local b = rawget(_G, 'VB_DEBT_NATIVE_013')
+    if b then return b.event(card, ev) end
+    return G.E_MANAGER:add_event(ev)
+end
+$prefix
+VB_DEBT_EVENT_013(c1, Event({
+        trigger = 'after',
+        delay = 0.1,
+        func = function()
+'''
+
+[[patches]]
+[patches.regex]
+target = "functions/button_callbacks.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>G\.FUNCS\.buy_from_shop = function\(e\)[\s\S]*?)c1:add_to_deck\(\)'''
+payload = '''
+VB_DEBT_LP_013 = VB_DEBT_LP_013 or {}
+VB_DEBT_LP_013.add = 13
+function VB_DEBT_ADD_013(card)
+    local b = rawget(_G, 'VB_DEBT_NATIVE_013')
+    if b then return b.add(card) end
+    return card:add_to_deck()
+end
+$prefix
+VB_DEBT_ADD_013(c1)
+'''
+
+[[patches]]
+[patches.regex]
+target = "functions/button_callbacks.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>G\.FUNCS\.buy_from_shop = function\(e\)[\s\S]*?)G\.jokers:emplace\(c1\)'''
+payload = '''
+VB_DEBT_LP_013 = VB_DEBT_LP_013 or {}
+VB_DEBT_LP_013.emplace = 13
+function VB_DEBT_EMPLACE_013(card)
+    local b = rawget(_G, 'VB_DEBT_NATIVE_013')
+    if b then return b.emplace(card) end
+    return G.jokers:emplace(card)
+end
+$prefix
+VB_DEBT_EMPLACE_013(c1)
+'''
+
+[[patches]]
+[patches.regex]
+target = "functions/button_callbacks.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>G\.FUNCS\.buy_from_shop = function\(e\)[\s\S]*?)ease_dollars\(-c1\.cost\)'''
+payload = '''
+VB_DEBT_LP_013 = VB_DEBT_LP_013 or {}
+VB_DEBT_LP_013.pay = 13
+function VB_DEBT_PAY_013(card)
+    local b = rawget(_G, 'VB_DEBT_NATIVE_013')
+    if b then return b.pay(card) end
+    return ease_dollars(-card.cost)
+end
+$prefix
+VB_DEBT_PAY_013(c1)
+'''
+
