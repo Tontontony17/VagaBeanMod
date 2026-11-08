@@ -5,7 +5,7 @@
     "description": "Premier test de mod",
     "prefix": "vb",
     "main_file": "mod.lua",
-    "version": "0.1.0",
+    "version": "0.1.4",
     "priority": 0,
     "badge_colour": "2e76fd",
     "dependencies": []

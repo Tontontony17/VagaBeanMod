@@ -7,6 +7,11 @@ px = 71,
 py = 95,
 }
 
+SMODS.current_mod.vb_debt_options = {
+    overdue_rent_cost = 8,
+}
+assert(SMODS.load_file('debt_jokers.lua'))()
+
 -- Joker à l'inverse de errosion, qui s'actualise comme hollograme en checkant quand une carte est ajouter ou retiré
 -- du deck. Un peu le cousin rater de DNA, peux aider en high stake.
 SMODS.Joker{
@@ -111,42 +116,6 @@ SMODS.Joker{
 }
 
 
-
-
--- Like Bootsraps or bull, but reversed and stronger , référence direct à Vagabon, ou le play est de rester pauvre
--- pour une contrepartie intéressante, ici pas de tarot generation, mais du scoring brute.
-SMODS.Joker{
-    key = "debt_xmult",
-    pos = {x=1 , y=10},
-    loc_txt = {
-        name = "The Bailiff",
-        text = {
-            "{X:mult,C:white}X0.25{} Mult for each {C:money}${} in dept",
-            "{C:inactive}(Currently {X:mult,C:white}X#1#{C:inactive} Mult)"
-        }
-    },
-    rarity = 3,
-    cost = 8,
-    blueprint_compat = true,
-    eternal_compat = true,
-    perishable_compat = true,
-    config = { extra = { xmult = 1 } },
-    loc_vars = function(self, info_queue, card)
-        local debt = math.max(0, -G.GAME.dollars) -- 35min to discover that I can just do "-G"
-        card.ability.extra.xmult = 1 + (debt * 0.25)
-        return { vars = { card.ability.extra.xmult } }
-    end,
-    calculate = function(self, card, context)
-        if context.joker_main then
-            local debt = math.max(0, -G.GAME.dollars)  -- negativ mhuney
-            card.ability.extra.xmult = 1 + (debt * 0.25)
-            return {
-                x_mult = card.ability.extra.xmult
-            }
-        end
-    end
-}
-
 -- Just me. I think I'll add 2 legendaries, one for VagaBean with like a coinjoind art style, still don't know
 -- his purpose, and this one for me. Most of my personnality is based on giving, that explain my nickname, so
 -- the idea of made the "Jesus joker" an economic or generative joker is appropriate.
@@ -226,5 +195,7 @@ SMODS.Joker {
         }
     end,
 }
+
+
 
 
