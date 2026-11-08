@@ -1,15 +1,21 @@
-# Debt Jokers 0.1.3 — Verdict final d'audit
+# Debt Jokers 0.1.4 — Vérifications
 
-7 novembre 2026 à 14:20 (Europe/Brussels), horodatage exact `2026-11-07T14:20:55.763760+01:00`.
+Les changements depuis la 0.1.3 ont été vérifiés automatiquement sur les sources, avec des parties simulées, sur Steamodded stable 26.1002.0 et dev `6916f1e`.
 
-**Statut : candidate à tester en jeu.** Elle n'est pas certifiée compatible BMP, et elle ne le sera jamais sur la seule base de cet audit.
+## Résultats observés
 
-## Réserves à garder en tête
+- **Booster plein, pile admissible présente** : SELECT permet de choisir la Pea, qui fusionne sans prendre de place. Un seul PACK_PICK est enregistré, aucun BUY, et le choix est consommé. Sans pile admissible, la sélection reste refusée.
+- **Générations** : les nouvelles Peas de Riff-raff, Top-up Tag et Judgement rejoignent la pile admissible. Les limites natives de création restent en place : Riff-raff et Top-up ne créent rien à inventaire plein. Les callbacks de Judgement sont conservés.
+- **Copies** : Ankh sur une pile de quatre donne toujours deux piles physiques de quatre. Elles ne sont pas regroupées automatiquement.
+- **Stickers incompatibles** : sans cible compatible, une Pea Eternal ou Perishable arrive comme carte physique s'il reste une place. À inventaire plein, elle est refusée sans paiement.
+- **Apparition et destruction** : une pile qui vient d'apparaître reste une cible, même avec `dissolve` à zéro. Une pile en cours de destruction est exclue ; si `no_destroy` annule cette destruction, elle reste admissible.
+- **Programmed Illusion** : la fausse Pea et le faux autre Joker sont laissés au piège natif, sans crash. Le choix est enregistré et consommé, sans fusion, gain d'argent ni changement de places.
+- **Garde de chargement** : un ancien module déjà chargé, une structure incompatible ou le nouveau Lua associé seulement à l'ancien Lovely sont refusés avec un message explicite. Recharger le même nouveau module renvoie le module existant.
 
-- `buying_self` étant différé, il peut voir le portefeuille déjà débité. Ce timing n'est pas le même que dans le flux natif, qui n'est pas sérialisé.
-- Les extensions qui remplacent ou enveloppent le handler après l'injection finale ne sont pas compatibles avec ce fonctionnement. Les autres limites liées aux wrappers sont celles du README.
-- Les tests in game sont assez concluant en solo, aucun test n'a encore été fait en réseau, en lobby ou en reconnexion. BMP, la synchro réseau et le replay réel ne sont pas certifiés bien qu'une grande attention y ont été accordé dans cette version.
-- Overdue Rent coûte 8$ pour l'instant. C'est provisoire et configurable, je n'ai pas encore validé ce prix.
-- Les autres defaults non validés et les limites documentées ne changent pas.
+## Portée et limites
 
-Le rapport indépendant décrit la phase de préparation d'avant. Aucune snapshot et aucun code Lua/Lovely n'a bougé. C'est un drop-in pour le mod existant, pas un mod autonome.
+Ces vérifications n'ont lancé ni le jeu, ni le binaire Lovely, ni une connexion réseau. La compatibilité BMP, le lobby et la reconnexion ne sont pas certifiés.
+
+Le code exécutable est resté inchangé pendant la préparation officielle de v0.1.4. Le retour en jeu disponible, antérieur à cette préparation, ne signalait pas de bug, mais il n'était pas exhaustif et le mode n'était pas précisé. Aucun nouveau test en jeu n'a été effectué depuis.
+
+La coexistence de l'ancien et du nouveau TOML n'a pas été testée : garder une seule copie du TOML du pack.
