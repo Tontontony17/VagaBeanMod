@@ -1,11 +1,13 @@
 {
     "id": "VagaBeanMod",
     "name": "VagaBean Mod",
-    "author": ["Jésus"],
+    "author": [
+        "Jésus"
+    ],
     "description": "Premier test de mod",
     "prefix": "vb",
     "main_file": "mod.lua",
-    "version": "0.1.4",
+    "version": "0.2.1",
     "priority": 0,
     "badge_colour": "2e76fd",
     "dependencies": []
