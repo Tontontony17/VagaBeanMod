@@ -229,6 +229,7 @@ pattern = '''(?<prefix>if self\.ability\.name == 'Turtle Bean' and not context\.
 payload = '''
 $prefix
 G.GAME.pool_flags.vb_turtle_expired = true
+if VB_HAND_SIZE_021 then VB_HAND_SIZE_021.unlock_bean() end
 '''
 
 # Loose Thread : après le calcul natif (dont Serpent), avant les événements SMODS.
@@ -253,4 +254,33 @@ target = '=[SMODS MultiplayerPvP "objects/jokers/standard/turtle_bean.lua"]'
 position = "after"
 match_indent = true
 pattern = "if card.ability.extra.h_size - card.ability.extra.h_mod <= 0 then"
-payload = "G.GAME.pool_flags.vb_turtle_expired = true"
+payload = '''
+G.GAME.pool_flags.vb_turtle_expired = true
+if VB_HAND_SIZE_021 then VB_HAND_SIZE_021.unlock_bean() end
+'''
+
+# Greenish Pea : une fois possédé, poids 1,5 dans le pool Commun de la boutique.
+# Chaque entrée est doublée et le Pea triplé : les autres proportions ne changent pas.
+[[patches]]
+[patches.pattern]
+target = "functions/common_events.lua"
+position = "before"
+match_indent = true
+times = 1
+pattern = "--if pool is empty"
+payload = '''
+if _type == 'Joker' and _append == 'sho' and G.GAME and G.GAME.vb_pea_owned then
+    local pea_key, has_pea = 'j_vb_greenish_pea', false
+    for _, key in ipairs(_pool) do if key == pea_key then has_pea = true; break end end
+    if has_pea then
+        local base = {}
+        for i, key in ipairs(_pool) do base[i] = key end
+        for i = #_pool, 1, -1 do _pool[i] = nil end
+        for _, key in ipairs(base) do
+            _pool[#_pool + 1] = key
+            _pool[#_pool + 1] = key
+            if key == pea_key then _pool[#_pool + 1] = key end
+        end
+    end
+end
+'''

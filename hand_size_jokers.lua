@@ -1,5 +1,5 @@
 -- Jokers du deck, de la taille de main et des cartes gardées.
--- Les images provisoires reprennent des positions de l'atlas Joker_VB, mais se ne sont que des ébauches.
+-- Les images viennent de l'atlas du mod (préfixe ajouté par SMODS).
 local M = {}
 VB_HAND_SIZE_021 = M
 
@@ -42,10 +42,34 @@ local function waiting_reserved(target)
     return false
 end
 
--- Même taille de départ qu'Erosion ; on recalcule aussi après les retraits.
-local function rna_mult()
-    if not (G.playing_cards and G.GAME and G.GAME.starting_deck_size) then return 0 end
-    return 2 * math.max(0, #G.playing_cards - G.GAME.starting_deck_size)
+-- Compte les rangs du deck ; les cartes de Pierre n'ont pas de rang.
+local function rna_counts()
+    local counts, best = {}, 0
+    for _, other in ipairs(G.playing_cards or {}) do
+        local rank = other.base and other.base.value
+        if rank and not SMODS.has_no_rank(other) then
+            counts[rank] = (counts[rank] or 0) + 1
+            best = math.max(best, counts[rank])
+        end
+    end
+    return counts, best
+end
+
+-- La cible reste tant qu'elle fait partie des maximums ; sinon tirage parmi les ex aequo.
+local function rna_update(card)
+    local extra = card.ability.extra
+    local counts, best = rna_counts()
+    if best <= 4 then extra.rank = nil; extra.mult = 0; return 0 end
+    if counts[extra.rank or ''] ~= best then
+        local tied = {}
+        for rank, n in pairs(counts) do
+            if n == best then tied[#tied + 1] = rank end
+        end
+        table.sort(tied)
+        extra.rank = pseudorandom_element(tied, pseudoseed('vb_rna'))
+    end
+    extra.mult = 3 * (best - 4)
+    return extra.mult
 end
 
 -- Le getter du jeu inclut les bonus de l'amélioration et les bonus permanents.
@@ -57,6 +81,13 @@ local function held_chips(other)
         chips = chips + (other.edition.chips or 50)
     end
     return chips
+end
+
+-- Appelé au même endroit que le drapeau vb_turtle_expired (patchs Lovely).
+-- unlock_card ignore déjà les runs seedées et les défis, comme en vanilla.
+function M.unlock_bean()
+    local center = G.P_CENTERS.j_vb_magical_bean
+    if center and center.unlocked == false then unlock_card(center) end
 end
 
 -- Une hausse gagnée par Magical Bean ne doit pas piocher immédiatement.
@@ -72,26 +103,40 @@ local function quiet_hand_gain(amount)
 end
 
 SMODS.Joker {
-    key = 'rna',
-    atlas = 'vagabean_atlas', pos = {x = 6, y = 0}, rarity = 1, cost = 3,
+    key = 'rna', atlas = 'vagabean_atlas', pos = {x = 6, y = 0}, rarity = 1, cost = 5,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     config = {extra = {mult = 0}},
     loc_txt = {name = 'RNA', text = {
-        '{C:mult}+2{} Mult for each card in your deck',
-        'above its starting size',
-        '{C:inactive}(Currently {C:mult}+#1#{C:inactive} Mult)'
+        '{C:mult}+3{} Mult for each copy above {C:attention}4{}',
+        'of the most common rank in your deck',
+        '{C:inactive}(Rank: {C:attention}#1#{C:inactive}, currently {C:mult}+#2#{C:inactive} Mult)'
     }},
     loc_vars = function(self, info_queue, card)
-        return {vars = {rna_mult()}}
+        -- Lecture seule : aucun tirage ici, valeurs sauvegardées par le dernier calcul.
+        local extra = card.ability.extra
+        local rank = extra.rank and localize(extra.rank, 'ranks') or 'None'
+        return {vars = {rank, extra.mult or 0}}
     end,
     calculate = function(self, card, context)
-        if context.joker_main then return {mult = rna_mult()} end
+        -- Le Mult ne dépend que du maximum ; seule la carte d'origine choisit la cible.
+        local own = not context.blueprint and not context.retrigger_joker
+        if own and (context.playing_card_added or context.setting_blind
+            or (context.end_of_round and context.main_eval)) then
+            rna_update(card)
+        end
+        if context.joker_main then
+            local _, best = rna_counts()
+            if own then rna_update(card) end
+            if best > 4 then return {mult = 3 * (best - 4)} end
+        end
+    end,
+    add_to_deck = function(self, card, from_debuff)
+        if G.playing_cards then rna_update(card) end
     end,
 }
 
 SMODS.Joker {
-    key = 'hand_size_chips',
-    atlas = 'vagabean_atlas', pos = {x = 4, y = 0}, rarity = 1, cost = 4,
+    key = 'hand_size_chips', atlas = 'vagabean_atlas', pos = {x = 4, y = 0}, rarity = 1, cost = 4,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Big Hand', text = {
         'Each card held in hand', 'gives its Chip value'
@@ -105,29 +150,23 @@ SMODS.Joker {
 }
 
 SMODS.Joker {
-    key = 'magical_bean',
-    atlas = 'vagabean_atlas', pos = {x = 7, y = 0}, rarity = 3, cost = 9,
+    key = 'magical_bean', atlas = 'vagabean_atlas', pos = {x = 7, y = 0}, rarity = 3, cost = 9,
     blueprint_compat = false, eternal_compat = true, perishable_compat = true,
-    yes_pool_flag = 'vb_turtle_expired',
+    yes_pool_flag = 'vb_turtle_expired', unlocked = false,
     config = {extra = {eaten = 0, hand_size = 0}},
     loc_txt = {name = 'Magical Bean', text = {
         'After the initial draw and each refill,',
         'destroys {C:attention}1{} random card held in hand',
         'Gains {C:attention}+1{} hand size for every',
         '{C:attention}6{} cards it destroys',
+        'Hand size gained is {C:attention}permanent{}',
         '{C:inactive}(#1#/6 eaten, +#2# hand size)'
-    }},
+    }, unlock = {'Eat a {C:attention}Bean{} to Unlock this Joker'}},
     loc_vars = function(self, info_queue, card)
         return {vars = {card.ability.extra.eaten, card.ability.extra.hand_size}}
     end,
     in_pool = function(self)
         return G.GAME.pool_flags.vb_turtle_expired == true
-    end,
-    add_to_deck = function(self, card, from_debuff)
-        G.hand:change_size(card.ability.extra.hand_size)
-    end,
-    remove_from_deck = function(self, card, from_debuff)
-        G.hand:change_size(-card.ability.extra.hand_size)
     end,
     calculate = function(self, card, context)
         if context.hand_drawn and G.STATE == G.STATES.DRAW_TO_HAND
@@ -172,8 +211,7 @@ SMODS.Joker {
 }
 
 SMODS.Joker {
-    key = 'paper_kingdom',
-    atlas = 'vagabean_atlas',pos = {x = 0, y = 0}, rarity = 2, cost = 7,
+    key = 'paper_kingdom', atlas = 'vagabean_atlas', pos = {x = 0, y = 0}, rarity = 2, cost = 7,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Paper Kingdom', text = {
         '{C:attention}Stone Cards{} held in hand',
@@ -188,14 +226,14 @@ SMODS.Joker {
             local actuel = other:get_chip_bonus()
             local gain = math.floor(actuel * 1.5 + 0.5) - actuel
             other.ability.perma_bonus = (other.ability.perma_bonus or 0) + gain
+            card:juice_up(0.5, 0.5)
             return {message = localize('k_upgrade_ex'), colour = G.C.CHIPS, card = other}
         end
     end,
 }
 
 SMODS.Joker {
-    key = 'waiting_room',
-    atlas = 'vagabean_atlas', pos = {x = 1, y = 0}, rarity = 2, cost = 6,
+    key = 'waiting_room', atlas = 'vagabean_atlas', pos = {x = 1, y = 0}, rarity = 2, cost = 6,
     blueprint_compat = false, eternal_compat = true, perishable_compat = true,
     config = {extra = {}},
     loc_txt = {name = 'Waiting Room', text = {
@@ -261,13 +299,12 @@ SMODS.Joker {
 }
 
 SMODS.Joker {
-    key = 'packed_lunch',
-    atlas = 'vagabean_atlas', pos = {x = 5, y = 0}, rarity = 1, cost = 5,
+    key = 'packed_lunch', atlas = 'vagabean_atlas', pos = {x = 5, y = 0}, rarity = 1, cost = 5,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Packed Lunch', text = {
         'If no cards are held during scoring,',
         'fills empty consumable slots',
-        'with random {C:tarot}Tarot{} cards'
+        'with random {C:tarot}Tarot{} or {C:planet}Planet{} cards'
     }},
     calculate = function(self, card, context)
         -- The Hook a déjà défaussé ses cartes avant joker_main ; pas encore de refill.
@@ -281,14 +318,15 @@ SMODS.Joker {
                         -- Libère seulement notre réservation, même si un autre effet a réservé.
                         G.GAME.consumeable_buffer = math.max(0, (G.GAME.consumeable_buffer or 0) - 1)
                         if #G.consumeables.cards < G.consumeables.config.card_limit then
-                            local tarot = create_card('Tarot', G.consumeables, nil, nil, nil, nil, nil, 'vb_lunch')
-                            tarot:add_to_deck()
-                            G.consumeables:emplace(tarot)
+                            -- Pool natif Tarot + Planète, sans Spectrales.
+                            local snack = create_card('Tarot_Planet', G.consumeables, nil, nil, nil, nil, nil, 'vb_lunch')
+                            snack:add_to_deck()
+                            G.consumeables:emplace(snack)
                         end
                     end
                     return true
                 end}))
-                return {message = localize('k_plus_tarot'), colour = G.C.PURPLE}
+                return {message = '+' .. free, colour = G.C.PURPLE}
             end
         end
     end,
@@ -322,8 +360,7 @@ function M.adjust_draw(hand_space, cards_to_draw)
 end
 
 SMODS.Joker {
-    key = 'loose_thread',
-    atlas = 'vagabean_atlas', pos = {x = 3, y = 0}, rarity = 1, cost = 4,
+    key = 'loose_thread', atlas = 'vagabean_atlas', pos = {x = 3, y = 0}, rarity = 1, cost = 4,
     blueprint_compat = false, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Loose Thread', text = {
         'When discarding exactly {C:attention}1{} card,',
@@ -342,12 +379,11 @@ SMODS.Joker {
 }
 
 SMODS.Joker {
-    key = 'kamikaze',
-    atlas = 'vagabean_atlas', pos = {x = 2, y = 0}, rarity = 2, cost = 7,
+    key = 'kamikaze', atlas = 'vagabean_atlas', pos = {x = 2, y = 0}, rarity = 2, cost = 7,
     blueprint_compat = false, eternal_compat = false, perishable_compat = true,
     config = {extra = {rounds = 0}},
     loc_txt = {name = 'Kamikaze', text = {
-        'After {C:attention}2{} rounds, sell this card to',
+        'After {C:attention}2{} rounds, self-destructs to',
         'permanently lose {C:attention}1{} Joker slot',
         'and gain {C:attention}+4{} hand size',
         '{C:inactive}(#1#/2 rounds)'
@@ -358,15 +394,20 @@ SMODS.Joker {
     calculate = function(self, card, context)
         if context.blueprint or context.retrigger_joker then return end
         local extra = card.ability.extra
-        if context.end_of_round and not context.individual and not context.repetition then
+        if context.end_of_round and context.main_eval and not context.game_over
+            and not extra.spent and not card.getting_sliced then
             extra.rounds = math.min(2, extra.rounds + 1)
-            return {message = extra.rounds .. '/2', colour = G.C.FILTER}
-        end
-        if context.selling_self and extra.rounds >= 2 and not extra.spent then
+            if extra.rounds < 2 then return {message = extra.rounds .. '/2', colour = G.C.FILTER} end
+            -- Une seule explosion : le drapeau est posé avant l'animation.
             extra.spent = true
-            G.jokers:change_size(-1)
-            G.hand:change_size(4)
-            return {message = 'Permanent!', colour = G.C.FILTER, no_retrigger = true}
+            SMODS.destroy_cards(card, {destroy_func = function(c)
+                -- Même pincement que Gros Michel ; effet seulement si la destruction a lieu.
+                if not SMODS.pinch_and_remove(c) then return false end
+                G.jokers:change_size(-1)
+                G.hand:change_size(4)
+                return true
+            end})
+            return {message = 'KABOOM', colour = G.C.RED, no_retrigger = true}
         end
     end,
 }
