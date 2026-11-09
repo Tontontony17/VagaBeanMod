@@ -1,73 +1,47 @@
-# Debt Jokers 0.1.3 — Manque de test multiplayer.
+# Hand Size Jokers 0.2.2 — Bundle Update
 
-Préparation locale , **Lua + quatre seams Lovely sont désormais nécessaires.** 
-Traduction des descriptions de joker en anglais.
-Aucun raccourci/debug gameplay ajouté. La 0.1.2 est perdue car j'ai pas pensé à la sauveguarder vu le nombre de bugs ; la 0.0.1 tho est toujours sauveguardée en local et via les instances dans l'historique git hub.
+Petit patch d'équilibrage et de juice, depuis la 0.2.1. Descriptions toujours en anglais. Aucun raccourci/debug gameplay ajouté.
 
 ## Installation dans le mod existant
 
-Dans le **mod existant**, conserver son ID/préfixe et son entrée principale :
+Même base que la 0.2.1. Remplacer `hand_size_jokers.lua`, `debt_jokers.lua`, `lovely.toml` et `manifest.json` (version **0.2.2**). `mod.lua` et `AtlasVB.png` ne changent pas. Un seul `lovely.toml` : racine du mod **ou** `lovely/`, jamais les deux. Fermer et relancer complètement le jeu.
 
-1. Remplacement de l'ancienne déclaration `debt_xmult` et l'ancien chargement du pack par `debt_jokers.lua` , une version un peu plus adéquate et sans bug (soloplayer) ; ne pas charger deux versions. VAGABEAN/RNA/Big Hand/Jesus restent inchangés.
-2. Ajout d'un `lovely.toml` à la racine sous `lovely/vagabean_debt_013.toml`. Lovely 0.10.0 charge à la fois le fichier racine et les `.toml` du sous-dossier.
-3. Dans l'entrée principale du même mod :
+Deux ajouts Lovely :
 
-   ```lua
-   SMODS.current_mod.vb_debt_options = {
-       overdue_rent_cost = 8, -- à balance, i'm indecicive about it
-   }
-   assert(SMODS.load_file('debt_jokers.lua'))()
-   ```
+- Les raccords **Turtle Bean** (vanilla et MultiplayerPvP) appellent aussi le déblocage de Magical Bean, toujours seulement sur l'expiration naturelle.
+- **Greenish Pea** (`functions/common_events.lua`) : une fois le Joker possédé dans la run, son poids dans le pool Commun de la boutique passe à ×1,5. Le raccord ne touche que le pool shop.
 
-4. Une seam absente provoque une erreur explicite au chargement avant les nouvelles déclarations. J'vais probablement devoir utilisé l'ia pour le debugging des logs in game et le dump Lovely que j'ai toujours du mal à lire...
+## Ce qui change
 
-Le module installe son gate pendant l'**injection Steamodded du Center Pea**, après le chargement des fichiers de tous les mods, et non immédiatement à son `load_file` pour cause de crash spontanée (logique mais il m'a fallu 3h pour comprendre ça). Ne pas appeler manuellement une deuxième installation après avoir changé la chaîne de chargement. Un wrapper ajouté après cette injection est un ordre non supporté.
-
-## Pourquoi les quatre seams sont nécessaires
-
-La 0.1.2 reconstruisait les achats Pea et sautait le wrapper MultiplayerAPI qui écrit BUY. La 0.1.3 conserve **le handler final capturé** et l'appelle **une fois pour chaque achat validé**, carte encore à sa vraie position de shop. MultiplayerAPI observe donc le vrai véridique véritable index, la référence et le coût avant retrait ; toutes ses opérations de recording/broadcast normales restent dans la chaîne. J'en profite pour ajouter que le système de reccord du est illisible et une vraie plaie à comprendre sa logique pour un débutant ; j'ai du faire appel à l'ia pour avoir des explications et pistes de solutions pour intégrer mon idée de greenish pea à ce système.
-
-Le corps natif d'achat reste en place : prix, compteurs `cards_purchased/jokers_purchased`, career stats, inflation, `buying_card`, `buying_self`, focus, wrappers capturés. Quatre branches ciblées dans `functions/button_callbacks.lua` :
-
-- **event** : pour une demande sérialisée validée seulement, exécute le corps natif dans la même pile Lua que le handler capturé, sans son délai visuel 0.1 s ; les achats non concernés gardent le scheduling natif.
-- **add** : une entrante fusionnée augmente la pile au lieu d'appeler son `add_to_deck`. Première Pea et autres cartes : lifecycle natif normal.
-- **emplace** : n'emplace pas l'entrante fusionnée ; aucun slot temporaire, aucune édition Negative/capacité inventée.
-- **pay** : le débit de cette transaction est synchrone, avec le vrai coût natif ; pas de fenêtre où `clear_queue` pourrait annuler seulement le paiement après une fusion. Hors transaction : débit natif différé inchangé.
-
-Sans doute pas très optimal mais les testes semblent concluant. Si les 3 personnes qui lisent ce compte rendu ont une meilleure solution à me proposer, faites le ! Ce mode est avant tout fait pour l'amour porté envers ces 2 streamers mais aussi pour m'aider à apprendre à coder plus efficacement de mes propres mains.
-
-Le worker non bloquant attend les autres événements bloquants avant la demande suivante, sans délai arbitraire. Les notifications natives et le recalcul d'inflation ont ainsi le temps de s'appliquer. L'entrante absorbée est nettoyée après ces notifications. **Aucune méthode partagée CardArea ni EventManager n'est remplacée temporairement.**
-
-Pendant une Pea en attente, les autres demandes de la shop principale rejoignent une FIFO conditionnelle. Elles sont revérifiées avant délégation : capacité 1, Pea puis Bailiff → Pea achetée, Bailiff reste en shop, aucun débit/BUY Bailiff. Bailiff natif déjà lancé puis Pea → attente de son insertion et de son paiement, puis Pea refusée sans débit/BUY. Hors concurrence Pea, les achats d'autres cartes délèguent immédiatement et normalement. ça parait too much mais l'idée d'avoir un joker qui se stack, donc de pouvoir l'acheter même si le nombre de slot est plein, sans passer par la solution des jokers négatifs, le problème majeur constaté c'était que si on achète rapidement 2 jokers ici du mode depuis le shop, greenish pea ne se stackait pas. Et pour solutionner ce problème, ça demande au moins ça de boulot.
-
-Réservations : identité du véritable objet Event, EventManager et partie d'origine. Après `clear_queue`, la tentative suivante reconnaît l'Event disparu et libère les réservations ; aucun timeout. Une transaction déjà exécutée a déjà été payée et ne se répète pas (idem logique mais fallait le définir). Les demandes annulées non exécutées restent en shop, réessayables, sans débit ni BUY ; le bouton natif est réactivé.
-
-## Six Jokers
-
-| Joker | Clé/type/coût | Effet |
+| Joker | Clé/type/coût | Changement |
 |---|---|---|
-| Bailiff | `debt_xmult`, Uncommon, 6$ | XMult = `1 + 0.2 × max(0, −dollars)` |
-| Greenish Pea | `greenish_pea`, Common, 2$ | +5 Mult initial ; achat supplémentaire fusionné : +5 Mult et +1 `extra_value` par Pea |
-| WhiteMonster | `white_monster`, Uncommon, 5$ | +3, puis +2, puis +1 mains **jouables de manche**, disparition à 0 après Blinds jouées ; pas de hand size ni modification permanente des mains de base |
-| LoanShark | `loan_shark`, Uncommon, 0$ de base | −20$ à `setting_blind`, même sous la limite et sans crédit ; +25$ uniquement en ligne `calc_dollar_bonus` du cashout |
-| Overdue Rent | `overdue_rent`, Rare, **8$ ?** | À `round_eval`, prend `max(0,dollars−bankrupt_at)` crédit inclus ; X1 initial, +0.1 cumulatif par tranche entière de 3$ effectivement retirés ; reste perdu à chaque prélèvement |
-| Credit Card vanilla | vraie appropriation `j_credit_card`, Common, **prix vanilla conservé** | Crédit 20$ initial ; seulement entrée réelle `starting_shop`, richesse ≥25/50/75/... : +10$ par nouveau palier, singulier et sans plafond ajouté |
+| RNA | `rna`, Common, **5$** | Cible le rang le plus présent dans le deck (sans seals, éditions, enchantements ni couleur ; les Pierres ne comptent pas). `+3 Mult` par exemplaire au-delà de 4. Ex. 8 Rois et 7 Dames → les Rois, **+12 Mult**. Aucun rang au-dessus de 4 (deck de base compris) → **+0**. À égalité, tirage au hasard parmi les ex aequo ; la cible reste tant qu'elle fait partie des maximums. Compteur `Rank: #1#, currently +#2# Mult` |
+| Paper Kingdom | `paper_kingdom`, Uncommon, 7$ | Gigote à chaque déclenchement. Pas de texte en plus, le message reste sur la Pierre |
+| Packed Lunch | `packed_lunch`, Common, 5$ | Mêmes conditions, mais remplit les slots vides avec des consommables tirés au hasard parmi les **Tarots et les Planètes** (pas de Spectrales). Message `+N` en violet |
+| Magical Bean | `magical_bean`, Rare, 9$ | La hand size gagnée est **permanente** : elle reste après vente ou destruction. Verrouillé dans la collection, condition `Eat a Bean to Unlock this Joker`. Se débloque quand Turtle Bean expire naturellement. La règle de pool ne change pas |
+| Kamikaze | `kamikaze`, Uncommon, 7$ | On ne le vend plus pour l'effet. Après 2 rounds, il s'autodétruit tout seul en fin de manche : message **KABOOM** sur fond rouge, même pincement que Gros Michel, puis `-1` slot Joker et `+4` hand size permanents. Le vendre ne fait rien de spécial |
+| Greenish Pea | `greenish_pea`, Common, 2$ | Quand une Pea possédée en absorbe une autre, elle gigote et affiche un texte selon son Mult : 10–19 `mhhh`, 20–29 `mooore !`, 30 et plus `MORE PEA !` (rien en dessous de 10). Ça marche aussi pour une fusion venant d'un booster. Une fois possédée au moins une fois dans la run, elle apparaît **1,5×** plus souvent en boutique qu'un Commun normal |
 
-Rent intervient après Gold tenues/répétitions et avant versement cashout. Le principal `end_of_round/main_eval` serait trop tôt. Loan +25$, récompenses de Blind et intérêts ultérieurs ne financent pas Rent ce même round. Sous la limite, Rent ne remonte jamais l'argent. Plusieurs Rent sont sérialisées par le solde immédiatement débité et leurs gardes de manche.
+Les autres Jokers ne bougent pas. Blueprint inchangé : RNA / Big Hand / Paper Kingdom / Packed Lunch / Greenish Pea ok. Magical Bean / Waiting Room / Loose Thread / Kamikaze non. Kamikaze toujours pas Eternal-compatible.
 
-Credit Card utilise le `ability.extra` numérique et le nom exact `Credit Card` requis par les branches natives add/remove/debuff ; sa contribution est additive **A potentiellement changer**. Un autre rework/propriétaire déjà détecté provoque un arrêt pour revue. Les seuils ne sont pas observés à l'achat dans le shop ni hors shop ou avant acquisition ; le signal natif exclut une shop reconstruite `nosave_shop`.
+## Technicités à valider en design
 
-## Defaults techniques NON encore validés en design
+- RNA : le rang est lu via `base.value` ; les cartes sans rang (`has_no_rank`, dont les Pierres) sont ignorées. Recalcul à l'ajout, à la sélection du Blind, en fin de manche et au scoring, jamais dans le tooltip. Un Blueprint copie le Mult depuis les comptes, sans choisir la cible. Hors partie, la description affiche `None / +0`.
+- Magical Bean : plus de retrait de hand size à la vente. Les copies (Ankh, Invisible) ne redonnent pas la taille déjà gagnée. Comme en vanilla, le déblocage ne se fait pas en run seedée ni en défi : le Bean n'y apparaît que s'il est déjà débloqué sur le profil.
+- Kamikaze : explose à la fin de sa 2e manche. Une seule fois, ignore Blueprint / retrigger / game over. L'effet s'applique seulement si la destruction a bien lieu.
+- Greenish Pea : les messages passent par la fusion, donc tous les stacks. Le flag `vb_pea_owned` est posé à l'ajout et à la fusion. Le poids ×1,5 réordonne le pool shop : une fois la Pea possédée, les boutiques d'une même seed peuvent différer, y compris entre les deux joueurs en multi. La transaction d'achat et le BUY multi ne changent pas.
 
-- Pea seule possède `allow_duplicates`, pas un Showman global. Cible de fusion : première pile physique de gauche, même debuffée ; génération/copie/booster hors achat reste une carte physique normale. Copies de pile conservent leurs stats. Une pile vendue par une extension absorbe son nombre de Peas, pas tous les boosts arbitraires ajoutés par un plugin.
-- Édition de la cible conservée, édition de l'entrante **perdue et non transférée**, vrai prix payé. Une première Pea Negative réelle n'est pas une exception au refus « plein sans pile ».
-- Rental/Eternal entrants transmis ; Perishable garde la durée la plus courte ; contradiction Eternal/Perishable refusée sans débit/BUY comme un joker classique. Rental peut baisser le prix natif et donc la **valeur de vente nette** de la pile malgré +1 exact dans `extra_value`.
-- White Monster : mains déjà accordées conservées pour cette manche après vente/debuff ; pas de redon à la restauration. Acquisition réelle en milieu de Blind (judgment shinanagens) : don différé après emplacement ; phase revérifiée. Debuff au moment de fin : usure suspendue. Needle : bonus ajouté à sa main locale unique, pas changement permanent. Copies héritent du garde du Blind courant.
-- Credit card : paliers **par carte** ; copies physiques héritent du palier et contribuent séparément. Vente/debuff retire sa contribution, sans remonter le portefeuille ; rester sous la nouvelle limite est possible sans avoir la possibilité d'aller plus loin sous celle ci.
-- Blueprint/Brainstorm peuvent copier le scoring Bailiff/Pea/Rent ; pas les mutations/transactions/crédit/mains/pertes. White/Loan/Credit non compatibles Blueprint. Les gardes par carte/manche survivent à save/load natif des `ability`.
+## Sprites : AtlasVB
 
-## Sprites : temporaires vanilla, aucun atlas utilisateur touché
+Inchangés depuis la 0.2.1. InokoriS reste en charge de la majorité des artworks.
 
-Atlas `Joker`, cellules vanilla 71×95, coordonnées vérifiées : Bailiff/Credit Card `(5,1)`, Pea/Gros Michel `(7,6)`, White/Turtle Bean `(4,13)`, Loan/Cloud 9 `(7,12)`, Rent/Egg `(0,10)`. Credit vanilla garde son sprite. **Ce sont des PLACE HOLDER, des sprites seront créent pour chaques jokers, pour éléments ajouter au jeu.** Les éléments modifié comme credit card sont encore incertain.
+## Ce que j'ai testé en partie (solo)
 
-Mapping configurable dans `vb_debt_options.sprites[cle_courte] = {atlas = '<clé finale>', pos = {x=...,y=...}}`, uniquement quand les vrais emplacements seront terminer. Un seul sprite custom inventé pour l'instant pour le joker `VagaBean`. Le fichier existant utilisateur `assets/1x/AtlasVB.png` n'est pas chargé par ce pack tho ; VAGABEAN fond `(2,8)` / âme `(2,9)` reste inchangé. `2x` signifie cellules 142×190 à quadrillage identique, pas encore crée.
+- RNA : 8 Rois et 7 Dames → cible les Rois, +12 Mult. Deck de base → reste à 0. Un rang qui dépasse prend la cible ; à égalité, ça ne saute pas tout seul à chaque scoring.
+- Paper Kingdom : la Pierre s'upgrade toujours, et le Joker gigote.
+- Packed Lunch : main vide au scoring → les slots libres se remplissent de Tarots ou de Planètes, jamais de Spectrales.
+- Magical Bean : je vends le Joker, la hand size reste. Après une expiration naturelle de Turtle Bean, il se débloque dans la collection.
+- Kamikaze : à la fin du 2e round, KABOOM, −1 slot, +4 hand size pour la suite de la run. Le vendre avant ne fait rien de spécial.
+- Greenish Pea : une fusion à 15 Mult affiche `mhhh`, à 25 `mooore !`, à 30 `MORE PEA !`. Après en avoir eu une, je la recroise un peu plus souvent en shop.
+
+Pas encore de vraie session multiplayer dédiée à ce patch.

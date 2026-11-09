@@ -118,6 +118,8 @@ local pea = register {
     }},
     config = {extra = {mult = 5, peas = 1}},
     in_pool = function(self, args) return true, {allow_duplicates = true} end,
+    -- Possédé une fois : poids boutique x1,5 via le patch Lovely du pool.
+    add_to_deck = function(self, card, from_debuff) G.GAME.vb_pea_owned = true end,
     loc_vars = function(self, queue, card) return {vars = {card.ability.extra.mult}} end,
     calculate = function(self, card, context)
         if context.joker_main then return {mult = card.ability.extra.mult} end
@@ -384,6 +386,19 @@ local function merge(tx)
     target:set_cost()
     incoming.ability.vb_debt_merged = true
     tx.merged = true
+    -- Retour visuel seulement, hors de la transaction (événement non bloquant).
+    G.GAME.vb_pea_owned = true
+    local mult = target.ability.extra.mult
+    local text = mult >= 30 and 'MORE PEA !' or mult >= 20 and 'mooore !' or mult >= 10 and 'mhhh' or nil
+    if text then
+        G.E_MANAGER:add_event(Event({blocking = false, blockable = false, func = function()
+            if owned(target) then
+                card_eval_status_text(target, 'extra', nil, nil, nil,
+                    {message = text, colour = G.C.MULT, instant = true})
+            end
+            return true
+        end}))
+    end
 end
 function B.event(card, ev)
     local tx = active_tx
