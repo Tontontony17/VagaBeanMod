@@ -218,3 +218,39 @@ $prefix
 VB_DEBT_DESTROY_013(self)
 local dissolve_time = 0.7*(dissolve_time_fac or 1)
 '''
+
+# Magical Bean : seul le chemin d'expiration naturelle de Turtle Bean débloque le pool.
+[[patches]]
+[patches.regex]
+target = "card.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>if self\.ability\.name == 'Turtle Bean' and not context\.blueprint then[\t ]*\n[\t ]*if self\.ability\.extra\.h_size - self\.ability\.extra\.h_mod <= 0 then)'''
+payload = '''
+$prefix
+G.GAME.pool_flags.vb_turtle_expired = true
+'''
+
+# Loose Thread : après le calcul natif (dont Serpent), avant les événements SMODS.
+[[patches]]
+[patches.regex]
+target = "functions/state_events.lua"
+position = "at"
+times = 1
+pattern = '''(?<prefix>G\.FUNCS\.draw_from_deck_to_hand = function\(e\)[\s\S]*?)delay\(0\.3\)'''
+payload = '''
+$prefix
+if VB_HAND_SIZE_021 then
+    hand_space, cards_to_draw = VB_HAND_SIZE_021.adjust_draw(hand_space, cards_to_draw)
+end
+delay(0.3)
+'''
+
+# Même expiration pour la variante Turtle Bean de MultiplayerPvP, si elle est chargée.
+[[patches]]
+[patches.pattern]
+target = '=[SMODS MultiplayerPvP "objects/jokers/standard/turtle_bean.lua"]'
+position = "after"
+match_indent = true
+pattern = "if card.ability.extra.h_size - card.ability.extra.h_mod <= 0 then"
+payload = "G.GAME.pool_flags.vb_turtle_expired = true"
