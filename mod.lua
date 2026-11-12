@@ -15,6 +15,9 @@ assert(SMODS.load_file('debt_jokers.lua'))()
 -- Les Jokers liés au deck et aux cartes gardées sont regroupés ici.
 assert(SMODS.load_file('hand_size_jokers.lua'))()
 
+-- Cartes Neon White (consommables à usages multiples).
+assert(SMODS.load_file('neon_white.lua'))()
+
 -- Just me. I think I'll add 2 legendaries, one for VagaBean with like a coinjoind art style, still don't know
 -- his purpose, and this one for me. Most of my personnality is based on giving, that explain my nickname, so
 -- the idea of made the "Jesus joker" an economic or generative joker is appropriate.
