@@ -1,6 +1,5 @@
--- VAGABEAN Debt Jokers — v0.1.4. Charger une seule fois dans le mod.
+-- VAGABEAN Debt Jokers. Charger une seule fois dans le mod.
 -- Raccords Lovely : 012 pour les achats, 013 pour les origines et la destruction.
--- Tests automatisés sur les sources ; compatibilité réseau non certifiée. Pas de debug ici.
 local mod = assert(SMODS.current_mod, 'Load debt_jokers.lua from your mod')
 if mod.vb_debt_pack then
     assert(type(mod.vb_debt_pack) == 'table' and mod.vb_debt_pack.version == '0.1.3'
@@ -49,14 +48,14 @@ local function notify(card, message)
         {message = message, colour = G.C.FILTER})
 end
 -- Préparer les apparences et centraliser la déclaration des nouveaux Jokers.
--- Apparences vanilla temporaires : chaque entrée donne un atlas et une case.
--- Ces cases ne viennent pas de AtlasVB.png ; cet atlas utilisateur reste inchangé.
+-- Apparences des Jokers de dette : cases de AtlasVB.png.
+-- Nom d'atlas complet avec le préfixe du mod, car register() désactive l'ajout automatique du préfixe.
 local sprites = {
-    debt_xmult = {atlas = 'Joker', pos = {x = 5, y = 1}}, -- Credit Card
-    greenish_pea = {atlas = 'Joker', pos = {x = 7, y = 6}}, -- Gros Michel
-    white_monster = {atlas = 'Joker', pos = {x = 4, y = 13}}, -- Turtle Bean
-    loan_shark = {atlas = 'Joker', pos = {x = 7, y = 12}}, -- Cloud 9
-    overdue_rent = {atlas = 'Joker', pos = {x = 0, y = 10}}, -- Egg
+    debt_xmult = {atlas = 'vb_vagabean_atlas', pos = {x = 8, y = 0}}, -- Bailiff
+    greenish_pea = {atlas = 'vb_vagabean_atlas', pos = {x = 9, y = 0}}, -- Greenish Pea
+    white_monster = {atlas = 'vb_vagabean_atlas', pos = {x = 0, y = 1}}, -- White Jokester
+    loan_shark = {atlas = 'vb_vagabean_atlas', pos = {x = 1, y = 1}}, -- LoanShark
+    overdue_rent = {atlas = 'vb_vagabean_atlas', pos = {x = 2, y = 1}}, -- Overdue Rent
 }
 local function register(def)
     local raw_key = def.key
@@ -87,7 +86,8 @@ assert(not old_credit.calculate and not old_credit.add_to_deck
 register {
     key = 'debt_xmult', rarity = 2, cost = 6, blueprint_compat = true,
     loc_txt = {name = 'Bailiff', text = {
-        'Gives {X:mult,C:white}X1{} Mult, plus {X:mult,C:white}X#1#{} per {C:money}$1{} of debt',
+        'Gives {X:mult,C:white}X1{} Mult, plus',
+        '{X:mult,C:white}X#1#{} per {C:money}$1{} of debt',
         '{C:inactive}(Currently {X:mult,C:white}X#2#{C:inactive} Mult)',
     }},
     config = {extra = {rate = 0.2}},
@@ -102,6 +102,28 @@ register {
         end
     end,
 }
+-- Greenish Pea : l'apparence suit les paliers de Mult des messages de fusion ('mooore !' puis 'MORE PEA !').
+-- Palier 1 : case du haut ; paliers 2 et 3 : les cases juste en dessous, dans la même colonne.
+local pea_stages = {{mult = 0, dy = 0}, {mult = 20, dy = 1}, {mult = 30, dy = 2}}
+local function pea_stage(card)
+    local e = card.ability and card.ability.extra
+    local mult = type(e) == 'table' and tonumber(e.mult) or 0
+    local stage = 1
+    for i, s in ipairs(pea_stages) do
+        if mult >= s.mult then stage = i end
+    end
+    return stage
+end
+-- Appliquer la case du palier ; ignorer une carte non découverte ou sans sprite de cet atlas.
+local function refresh_pea_sprite(card)
+    local sprite = card and card.children and card.children.center
+    local base = ((options.sprites or {}).greenish_pea or sprites.greenish_pea)
+    if not (sprite and sprite.atlas and sprite.atlas == SMODS.get_atlas(base.atlas)) then return end
+    local stage = pea_stage(card)
+    if card.vb_pea_stage == stage then return end
+    card.vb_pea_stage = stage
+    sprite:set_sprite_pos({x = base.pos.x, y = base.pos.y + pea_stages[stage].dy})
+end
 -- Greenish Pea : déclaration simple ; la fusion et les achats sont gérés plus bas.
 local pea = register {
     key = 'greenish_pea', rarity = 1, cost = 2, blueprint_compat = true,
@@ -112,17 +134,32 @@ local pea = register {
     end,
     loc_txt = {name = 'Greenish Pea', text = {
         '{C:mult}+#1#{} Mult',
-        'Fresh {C:attention}Peas{} merge into an eligible pile:',
-        '{C:mult}+5{} Mult and {C:money}+$1{} sell value per added Pea',
-        '{C:inactive}(Direct copies stay separate)',
+        'Fresh {C:attention}Peas{} merge into',
+        'an eligible pile:',
+        '{C:mult}+5{} Mult and {C:money}+$1{} sell',
+        'value per added Pea',
+        '{C:inactive}(Direct copies',
+        '{C:inactive}stay separate)',
     }},
     config = {extra = {mult = 5, peas = 1}},
     in_pool = function(self, args) return true, {allow_duplicates = true} end,
-    -- Possédé une fois : poids boutique x1,5 via le patch Lovely du pool.
-    add_to_deck = function(self, card, from_debuff) G.GAME.vb_pea_owned = true end,
+    -- Au moins un Pea possédé : poids boutique x2 via le patch Lovely du pool.
     loc_vars = function(self, queue, card) return {vars = {card.ability.extra.mult}} end,
     calculate = function(self, card, context)
         if context.joker_main then return {mult = card.ability.extra.mult} end
+    end,
+    -- Sprite recréé (création, copie, collection) : repartir du palier actuel de la carte.
+    set_sprites = function(self, card, front)
+        card.vb_pea_stage = nil
+        refresh_pea_sprite(card)
+    end,
+    -- Sauvegarde rechargée : le palier est recalculé dès que le sprite existe.
+    load = function(self, card, card_table, other_card)
+        card.vb_pea_stage = nil
+    end,
+    -- Suivre le Mult en direct, y compris pour une copie qui reçoit ses valeurs après sa création.
+    update = function(self, card, dt)
+        refresh_pea_sprite(card)
     end,
 }
 
@@ -135,14 +172,14 @@ local function grant_white(card)
     ease_hands_played(e.remaining, true)
 end
 register {
-    key = 'white_monster', rarity = 2, cost = 5, blueprint_compat = false,
+    key = 'white_monster', rarity = 1, cost = 5, blueprint_compat = false,
     eternal_compat = false, perishable_compat = false,
-    loc_txt = {name = 'WhiteMonster', text = {
-        '{C:blue}+#1#{} hands for each Blind played',
-        'Loses {C:blue}1{} bonus hand after each played Blind',
-        '{C:inactive}(Expires at 0; granted hands last this round)',
+    loc_txt = {name = 'White Jokester', text = {
+        '{C:blue}+#1#{} Hands,',
+        'Minus {C:blue}1{} hand when',
+        '{C:attention}Blind{} is defeated',
     }},
-    config = {extra = {remaining = 3}},
+    config = {extra = {remaining = 5}},
     loc_vars = function(self, queue, card) return {vars = {card.ability.extra.remaining}} end,
     add_to_deck = function(self, card, from_debuff)
         -- Le jeu a déjà marqué la carte comme ajoutée au deck avant cet appel.
@@ -199,9 +236,11 @@ end
 loan = register {
     key = 'loan_shark', rarity = 2, cost = 0, blueprint_compat = false,
     loc_txt = {name = 'LoanShark', text = {
-        'Lose {C:money}$20{} when a Blind starts',
-        'Earn {C:money}$25{} in the cash out',
-        '{C:inactive}(Losses may exceed your credit limit)',
+        'Lose {C:money}$20{} when a Blind',
+        'starts, earn {C:money}$25{}',
+        'at cash out',
+        '{C:inactive}(Losses may exceed',
+        '{C:inactive}your credit limit)',
     }},
     config = {extra = {}},
     set_ability = function(self, card) install_loan_price(card) end,
@@ -219,34 +258,90 @@ loan = register {
         if active(card) then return 25 end -- Ajouter au total du cashout, sans verser cet argent immédiatement.
     end,
 }
--- Overdue Rent : prélever avant le cashout, puis conserver le multiplicateur gagné.
-register {
+-- Overdue Rent : le prélèvement se fait seulement avec le bouton Payer, puis le multiplicateur gagné reste.
+-- Montant payable : tout l'argent disponible, crédit compris ; 0 si la carte ne peut pas agir maintenant.
+local function rent_amount(card)
+    if not active(card) then return 0 end
+    return math.max(0, G.GAME.dollars - G.GAME.bankrupt_at)
+end
+-- Mêmes verrous que Vendre : rien pendant le comptage, une animation bloquante ou un usage en cours.
+local function rent_can_pay(card)
+    if (G.play and #G.play.cards > 0) or G.CONTROLLER.locked
+        or (G.GAME.STOP_USE and G.GAME.STOP_USE > 0) then return false end
+    return rent_amount(card) > 0
+end
+local function rent_pay(card)
+    local e = card.ability.extra
+    local before = G.GAME.dollars
+    local amount = rent_amount(card)
+    if amount <= 0 then return end
+    -- Débiter immédiatement : un second clic voit déjà le nouveau solde.
+    ease_dollars(-amount, true)
+    local paid = math.max(0, math.min(amount, before - G.GAME.dollars))
+    e.xmult = e.xmult + math.floor(paid / 3) * 0.1
+    notify(card, 'Paid $'..tostring(paid))
+end
+local rent = register {
     key = 'overdue_rent', rarity = 3, cost = rent_cost, blueprint_compat = true,
     loc_txt = {name = 'Overdue Rent', text = {
-        'Before cash out, pay all available money, {C:attention}including credit{}',
-        'Gain {X:mult,C:white}X0.1{} Mult per full {C:money}$3{} paid',
-        '{C:inactive}(Remainder lost after each payment)',
+        'When activated, pay',
+        'all available money,',
+        '{C:attention}including credit{}',
+        'Gain {X:mult,C:white}X0.1{} Mult per',
+        'full {C:money}$3{} paid',
+        '{C:inactive}(Remainder is lost',
+        '{C:inactive}after each payment)',
         '{C:inactive}(Currently {X:mult,C:white}X#1#{C:inactive} Mult)',
     }},
     config = {extra = {xmult = 1}},
     loc_vars = function(self, queue, card) return {vars = {card.ability.extra.xmult}} end,
     calculate = function(self, card, context)
         if context.joker_main then return {xmult = card.ability.extra.xmult} end
-        if context.round_eval and main(context) and not context.game_over and active(card) then
-            local e = card.ability.extra
-            if e.rent_round == round_id() then return end
-            e.rent_round = round_id() -- Marquer avant le débit : une réaction au mouvement d’argent ne doit pas prélever deux fois.
-            local before = G.GAME.dollars
-            local amount = math.max(0, before - G.GAME.bankrupt_at)
-            if amount <= 0 then return end
-            -- Débiter immédiatement : le Rent suivant doit voir le nouveau solde.
-            ease_dollars(-amount, true)
-            local paid = math.max(0, math.min(amount, before - G.GAME.dollars))
-            e.xmult = e.xmult + math.floor(paid / 3) * 0.1
-            return info('Paid $'..tostring(paid))
-        end
     end,
 }
+-- Bouton Payer sous Vendre, seulement pour un Overdue Rent possédé (pas en boutique ni en collection).
+G.FUNCS.vb_rent_can_pay = function(e)
+    local card = e.config.ref_table
+    card.vb_rent_label = tostring(rent_amount(card))
+    if rent_can_pay(card) then
+        e.config.colour = G.C.RED
+        e.config.button = 'vb_rent_pay'
+    else
+        e.config.colour = G.C.UI.BACKGROUND_INACTIVE
+        e.config.button = nil
+    end
+end
+G.FUNCS.vb_rent_pay = function(e)
+    local card = e.config.ref_table
+    if card and rent_can_pay(card) then rent_pay(card) end
+end
+local rent_buttons_ref = G.UIDEF.use_and_sell_buttons
+function G.UIDEF.use_and_sell_buttons(card)
+    local definition = rent_buttons_ref(card)
+    local column = definition and definition.nodes and definition.nodes[1]
+    if card.config.center == rent and card.area == G.jokers and column and column.nodes then
+        card.vb_rent_label = tostring(rent_amount(card))
+        column.nodes[#column.nodes + 1] = {n = G.UIT.R, config = {align = 'cl'}, nodes = {
+            {n = G.UIT.C, config = {align = 'cr'}, nodes = {
+                {n = G.UIT.C, config = {ref_table = card, align = 'cr', padding = 0.1, r = 0.08, minw = 1.25,
+                    hover = true, shadow = true, colour = G.C.UI.BACKGROUND_INACTIVE,
+                    button = 'vb_rent_pay', func = 'vb_rent_can_pay'}, nodes = {
+                    {n = G.UIT.B, config = {w = 0.1, h = 0.6}},
+                    {n = G.UIT.C, config = {align = 'tm'}, nodes = {
+                        {n = G.UIT.R, config = {align = 'cm', maxw = 1.25}, nodes = {
+                            {n = G.UIT.T, config = {text = 'Pay', colour = G.C.UI.TEXT_LIGHT, scale = 0.4, shadow = true}},
+                        }},
+                        {n = G.UIT.R, config = {align = 'cm'}, nodes = {
+                            {n = G.UIT.T, config = {text = localize('$'), colour = G.C.WHITE, scale = 0.4, shadow = true}},
+                            {n = G.UIT.T, config = {ref_table = card, ref_value = 'vb_rent_label', colour = G.C.WHITE, scale = 0.55, shadow = true}},
+                        }},
+                    }},
+                }},
+            }},
+        }}
+    end
+    return definition
+end
 
 -- Credit Card garde son nom vanilla et un ability.extra numérique, pas une table.
 -- Le jeu ajoute et retire déjà ce crédit lors de l’ajout et du retrait de la carte.
@@ -257,9 +352,12 @@ M.centers.credit_card = assert(SMODS.Joker:take_ownership('credit_card', {
     config = {extra = 20}, -- Conserver le prix, l’atlas et l’identité vanilla.
     loc_txt = {name = 'Credit Card', text = {
         'Go up to {C:money}-$#1#{} in debt',
-        'On entering a new shop, each {C:money}$25{} held',
-        'unlocks another {C:money}$10{} credit limit',
-        '{C:inactive}(Highest shop tier retained: #2#; per card)',
+        'On entering a new',
+        'shop, each {C:money}$25{} held',
+        'unlocks another',
+        '{C:money}$10{} credit limit',
+        '{C:inactive}(Per card, highest',
+        '{C:inactive}shop tier kept: #2#)',
     }},
     loc_vars = function(self, queue, card)
         return {vars = {card.ability.extra, card.ability.vb_debt_tier or 0}}
@@ -387,7 +485,7 @@ local function merge(tx)
     incoming.ability.vb_debt_merged = true
     tx.merged = true
     -- Retour visuel seulement, hors de la transaction (événement non bloquant).
-    G.GAME.vb_pea_owned = true
+    refresh_pea_sprite(target)
     local mult = target.ability.extra.mult
     local text = mult >= 30 and 'MORE PEA !' or mult >= 20 and 'mooore !' or mult >= 10 and 'mhhh' or nil
     if text then

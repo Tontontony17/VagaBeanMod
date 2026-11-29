@@ -259,8 +259,9 @@ G.GAME.pool_flags.vb_turtle_expired = true
 if VB_HAND_SIZE_021 then VB_HAND_SIZE_021.unlock_bean() end
 '''
 
-# Greenish Pea : une fois possédé, poids 1,5 dans le pool Commun de la boutique.
-# Chaque entrée est doublée et le Pea triplé : les autres proportions ne changent pas.
+# Greenish Pea : tant qu'au moins un Greenish Pea est possédé, poids x2 dans le pool Commun de la boutique.
+# Une entrée Pea de plus dans le pool : les autres proportions ne changent pas.
+# Le Pea n'est dans le pool que s'il y est permis (doublons autorisés par son in_pool, Showman compris).
 [[patches]]
 [patches.pattern]
 target = "functions/common_events.lua"
@@ -269,18 +270,22 @@ match_indent = true
 times = 1
 pattern = "--if pool is empty"
 payload = '''
-if _type == 'Joker' and _append == 'sho' and G.GAME and G.GAME.vb_pea_owned then
-    local pea_key, has_pea = 'j_vb_greenish_pea', false
-    for _, key in ipairs(_pool) do if key == pea_key then has_pea = true; break end end
-    if has_pea then
-        local base = {}
-        for i, key in ipairs(_pool) do base[i] = key end
-        for i = #_pool, 1, -1 do _pool[i] = nil end
-        for _, key in ipairs(base) do
-            _pool[#_pool + 1] = key
-            _pool[#_pool + 1] = key
-            if key == pea_key then _pool[#_pool + 1] = key end
+do
+local vb_owns_pea = false
+if _type == 'Joker' and _append == 'sho' and G.jokers and G.jokers.cards then
+    -- Seulement la rangée de Jokers du joueur (Pea débuffé compris) : jamais les Jokers fantômes du multi.
+    for _, joker in ipairs(G.jokers.cards) do
+        if joker.config and joker.config.center and joker.config.center.key == 'j_vb_greenish_pea'
+            and not (PVP and type(PVP.is_phantom) == 'function' and PVP.is_phantom(joker)) then
+            vb_owns_pea = true
+            break
         end
     end
+end
+if vb_owns_pea then
+    local pea_key, has_pea = 'j_vb_greenish_pea', false
+    for _, key in ipairs(_pool) do if key == pea_key then has_pea = true; break end end
+    if has_pea then _pool[#_pool + 1] = pea_key end
+end
 end
 '''

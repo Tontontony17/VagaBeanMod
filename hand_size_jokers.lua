@@ -107,9 +107,12 @@ SMODS.Joker {
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     config = {extra = {mult = 0}},
     loc_txt = {name = 'RNA', text = {
-        '{C:mult}+3{} Mult for each copy above {C:attention}4{}',
-        'of the most common rank in your deck',
-        '{C:inactive}(Rank: {C:attention}#1#{C:inactive}, currently {C:mult}+#2#{C:inactive} Mult)'
+        '{C:mult}+3{} Mult for each',
+        'copy above {C:attention}4{} of the',
+        'most common rank in',
+        'your deck',
+        '{C:inactive}(Rank: {C:attention}#1#{C:inactive},',
+        '{C:inactive}currently {C:mult}+#2#{C:inactive} Mult)'
     }},
     loc_vars = function(self, info_queue, card)
         -- Lecture seule : aucun tirage ici, valeurs sauvegardées par le dernier calcul.
@@ -139,11 +142,14 @@ SMODS.Joker {
     key = 'hand_size_chips', atlas = 'vagabean_atlas', pos = {x = 4, y = 0}, rarity = 1, cost = 4,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Big Hand', text = {
-        'Each card held in hand', 'gives its Chip value'
+        'Each card held in',
+        'hand gives {C:chips}+Chips{}',
+        'equal to {C:attention}twice{} its',
+        'Chip value'
     }},
     calculate = function(self, card, context)
         if context.individual and context.cardarea == G.hand and not context.end_of_round then
-            local chips = held_chips(context.other_card)
+            local chips = 2 * held_chips(context.other_card)
             if chips > 0 then return {chips = chips, card = context.other_card, juice_card = card} end
         end
     end,
@@ -155,13 +161,17 @@ SMODS.Joker {
     yes_pool_flag = 'vb_turtle_expired', unlocked = false,
     config = {extra = {eaten = 0, hand_size = 0}},
     loc_txt = {name = 'Magical Bean', text = {
-        'After the initial draw and each refill,',
-        'destroys {C:attention}1{} random card held in hand',
-        'Gains {C:attention}+1{} hand size for every',
-        '{C:attention}6{} cards it destroys',
-        'Hand size gained is {C:attention}permanent{}',
-        '{C:inactive}(#1#/6 eaten, +#2# hand size)'
-    }, unlock = {'Eat a {C:attention}Bean{} to Unlock this Joker'}},
+        'After each draw to',
+        'hand, destroys {C:attention}1{}',
+        'random held card',
+        'Gains {C:attention}+1{} hand size',
+        'for every {C:attention}6{} cards',
+        'it destroys',
+        'Hand size gained is',
+        '{C:attention}permanent{}',
+        '{C:inactive}(#1#/6 eaten,',
+        '{C:inactive}+#2# hand size)'
+    }, unlock = {'Eat a {C:attention}Bean{} to', 'unlock this Joker'}},
     loc_vars = function(self, info_queue, card)
         return {vars = {card.ability.extra.eaten, card.ability.extra.hand_size}}
     end,
@@ -214,8 +224,9 @@ SMODS.Joker {
     key = 'paper_kingdom', atlas = 'vagabean_atlas', pos = {x = 0, y = 0}, rarity = 2, cost = 7,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Paper Kingdom', text = {
-        '{C:attention}Stone Cards{} held in hand',
-        'at end of round permanently gain',
+        '{C:attention}Stone Cards{} held in',
+        'hand at end of round',
+        'permanently gain',
         '{X:chips,C:white}X1.5{} their Chip value'
     }},
     calculate = function(self, card, context)
@@ -237,10 +248,14 @@ SMODS.Joker {
     blueprint_compat = false, eternal_compat = true, perishable_compat = true,
     config = {extra = {}},
     loc_txt = {name = 'Waiting Room', text = {
-        'With {C:attention}6{} or less maximum hand size,',
-        'hides a random unsealed card at round start',
-        'If still held when the Blind is defeated,',
-        'reveals it and adds a random {C:attention}Seal{}'
+        'With {C:attention}7{} or fewer max',
+        'hand size, hides a',
+        'random unsealed card',
+        'at round start',
+        'If still held when the',
+        'Blind is defeated,',
+        'reveals it and adds',
+        'a random {C:attention}Seal{}'
     }},
     remove_from_deck = function(self, card, from_debuff)
         clear_waiting(card.ability.extra, true)
@@ -252,7 +267,8 @@ SMODS.Joker {
         if context.first_hand_drawn then
             local limits = G.hand.config.card_limits
             local maximum = limits and limits.total_slots or G.hand.config.card_limit
-            if maximum <= 6 then
+            -- Seuil d'activation : 7 cartes de taille de main maximum ou moins.
+            if maximum <= 7 then
                 G.E_MANAGER:add_event(Event({trigger = 'after', delay = 0.1, func = function()
                     if not owned(card) or card.debuff then return true end
                     local choices = {}
@@ -302,9 +318,11 @@ SMODS.Joker {
     key = 'packed_lunch', atlas = 'vagabean_atlas', pos = {x = 5, y = 0}, rarity = 1, cost = 5,
     blueprint_compat = true, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Packed Lunch', text = {
-        'If no cards are held during scoring,',
-        'fills empty consumable slots',
-        'with random {C:tarot}Tarot{} or {C:planet}Planet{} cards'
+        'If no cards are held',
+        'during scoring, fills',
+        'empty consumable slots',
+        'with random {C:tarot}Tarot{}',
+        'or {C:planet}Planet{} cards'
     }},
     calculate = function(self, card, context)
         -- The Hook a déjà défaussé ses cartes avant joker_main ; pas encore de refill.
@@ -363,9 +381,12 @@ SMODS.Joker {
     key = 'loose_thread', atlas = 'vagabean_atlas', pos = {x = 3, y = 0}, rarity = 1, cost = 4,
     blueprint_compat = false, eternal_compat = true, perishable_compat = true,
     loc_txt = {name = 'Loose Thread', text = {
-        'When discarding exactly {C:attention}1{} card,',
-        'draw {C:attention}1{} extra card, even above hand size',
-        '{C:inactive}(Draws 2 normally, 4 with The Serpent)'
+        'When discarding',
+        'exactly {C:attention}1{} card, draw',
+        '{C:attention}1{} extra card, even',
+        'above hand size',
+        '{C:inactive}(Draws 2 normally,',
+        '{C:inactive}4 with The Serpent)'
     }},
     calculate = function(self, card, context)
         if context.blueprint or context.retrigger_joker then return end
@@ -378,14 +399,117 @@ SMODS.Joker {
     end,
 }
 
+-- Même pincement que Gros Michel ; effet seulement si la destruction a lieu.
+-- Le drapeau spent bloque un second effet pour la même carte.
+local function kamikaze_boom(c)
+    if not SMODS.pinch_and_remove(c) then return false end
+    c.ability.extra.spent = true
+    G.jokers:change_size(1)
+    return true
+end
+
+-- Sélection d'un Kamikaze possédé, quelle que soit son origine : la carte s'autodétruit et l'emplacement est perdu.
+local function kamikaze_misfire(c)
+    if not SMODS.pinch_and_remove(c) then return false end
+    G.jokers:change_size(-1)
+    return true
+end
+
+local function is_kamikaze(c)
+    return c and c.config and c.config.center and c.config.center.key == 'j_vb_kamikaze'
+end
+
+-- Kamikaze possédé : dans les Jokers, ajouté au deck, ni fantôme du multi ni déjà en train de partir.
+local function kamikaze_owned(c)
+    return is_kamikaze(c) and G.jokers and c.area == G.jokers and owned(c)
+        and G.STAGE == G.STAGES.RUN
+        and not (PVP and type(PVP.is_phantom) == 'function' and PVP.is_phantom(c))
+end
+
+-- Explosion après le mélange : voisins de gauche et de droite selon le nouvel ordre.
+-- destroy_cards épargne déjà les Eternal ; un Kamikaze voisin donne aussi son effet,
+-- une seule fois, sans détruire ses propres voisins.
+local function kamikaze_explode(card)
+    local victims = {}
+    for i, other in ipairs(G.jokers.cards) do
+        if other == card then
+            for _, j in ipairs({i - 1, i + 1}) do
+                local near = G.jokers.cards[j]
+                if near and not near.getting_sliced then
+                    if is_kamikaze(near) then
+                        SMODS.destroy_cards(near, {destroy_func = kamikaze_boom, immediate = true})
+                    else
+                        victims[#victims + 1] = near
+                    end
+                end
+            end
+            break
+        end
+    end
+    card_eval_status_text(card, 'extra', nil, nil, nil, {message = 'KABOOM!', colour = G.C.RED, instant = true})
+    if victims[1] then SMODS.destroy_cards(victims, {immediate = true}) end
+    SMODS.destroy_cards(card, {destroy_func = kamikaze_boom, immediate = true})
+end
+
+-- Après 2 rounds : tous les Jokers sont retournés et mélangés comme avec The Amber Acorn,
+-- puis l'explosion part de la nouvelle place du Kamikaze, et les survivants sont remis face visible.
+-- Tous les événements sont ajoutés d'un coup, avant ceux de la fin de manche qui suivent.
+local function kamikaze_sequence(card)
+    local flipped = {}
+    G.E_MANAGER:add_event(Event({func = function()
+        if not kamikaze_owned(card) then return true end
+        G.jokers:unhighlight_all()
+        for _, other in ipairs(G.jokers.cards) do
+            if other.facing == 'front' then
+                other:flip()
+                flipped[#flipped + 1] = other
+            end
+        end
+        return true
+    end}))
+    delay(0.2)
+    for _, pitch in ipairs({0.85, 1.15, 1}) do
+        G.E_MANAGER:add_event(Event({func = function()
+            if kamikaze_owned(card) and #G.jokers.cards > 1 then
+                G.jokers:shuffle('vb_kamikaze')
+                play_sound('cardSlide1', pitch)
+            end
+            return true
+        end}))
+        delay(0.15)
+    end
+    delay(0.35)
+    G.E_MANAGER:add_event(Event({func = function()
+        if kamikaze_owned(card) then kamikaze_explode(card) end
+        return true
+    end}))
+    delay(0.3)
+    G.E_MANAGER:add_event(Event({func = function()
+        for _, other in ipairs(flipped) do
+            if other.area == G.jokers and not other.getting_sliced and not other.removed
+                and not other.REMOVED and other.facing == 'back' then
+                other:flip()
+            end
+        end
+        return true
+    end}))
+end
+
 SMODS.Joker {
     key = 'kamikaze', atlas = 'vagabean_atlas', pos = {x = 2, y = 0}, rarity = 2, cost = 7,
     blueprint_compat = false, eternal_compat = false, perishable_compat = true,
     config = {extra = {rounds = 0}},
     loc_txt = {name = 'Kamikaze', text = {
-        'After {C:attention}2{} rounds, self-destructs to',
-        'permanently lose {C:attention}1{} Joker slot',
-        'and gain {C:attention}+4{} hand size',
+        'After {C:attention}2{} rounds,',
+        'shuffle all your',
+        'Jokers, then explode:',
+        'destroys itself and',
+        'adjacent Jokers, and',
+        'gives {C:attention}+1{} Joker slot',
+        'If selected,',
+        '{C:red}self-destructs{} and',
+        'loses a Joker slot',
+        '{C:inactive}(Eternals are spared)',
         '{C:inactive}(#1#/2 rounds)'
     }},
     loc_vars = function(self, info_queue, card)
@@ -398,18 +522,30 @@ SMODS.Joker {
             and not extra.spent and not card.getting_sliced then
             extra.rounds = math.min(2, extra.rounds + 1)
             if extra.rounds < 2 then return {message = extra.rounds .. '/2', colour = G.C.FILTER} end
-            -- Une seule explosion : le drapeau est posé avant l'animation.
+            -- Une seule explosion : le drapeau est posé avant le mélange et l'animation.
             extra.spent = true
-            SMODS.destroy_cards(card, {destroy_func = function(c)
-                -- Même pincement que Gros Michel ; effet seulement si la destruction a lieu.
-                if not SMODS.pinch_and_remove(c) then return false end
-                G.jokers:change_size(-1)
-                G.hand:change_size(4)
-                return true
-            end})
-            return {message = 'KABOOM', colour = G.C.RED, no_retrigger = true}
+            kamikaze_sequence(card)
         end
     end,
 }
+
+-- Toucher le Kamikaze une fois possédé (clic ou sélection à la manette) le fait sauter :
+-- pas de boutons Vendre, autodestruction et -1 emplacement de Joker, une seule fois.
+-- En boutique, dans un paquet ou en collection, la carte n'est pas dans G.jokers : rien ne se passe.
+-- Pendant le compte à rebours de l'explosion (spent), la sélection est simplement refusée.
+local highlight_ref = Card.highlight
+function Card:highlight(is_highlighted)
+    if is_highlighted and kamikaze_owned(self) and not self.debuff then
+        local extra = self.ability.extra
+        if self.area then self.area:remove_from_highlighted(self, true) end
+        if type(extra) == 'table' and not extra.spent then
+            extra.spent = true
+            card_eval_status_text(self, 'extra', nil, nil, nil, {message = 'KABOOM!', colour = G.C.RED, instant = true})
+            SMODS.destroy_cards(self, {destroy_func = kamikaze_misfire})
+        end
+        return
+    end
+    return highlight_ref(self, is_highlighted)
+end
 
 return M
