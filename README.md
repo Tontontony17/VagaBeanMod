@@ -1,6 +1,6 @@
 # VagaBean
 
-C'est mon premier mod Balatro, et je débute encore en Lua. Moi c'est Jesus sur Discord. Je l'ai fait pour le subathon de Vagabond et Bean, un grand merci à eux.
+Yo , je suis Jésus, c'est mon premier mod Balatro et je débute encore en Lua. Je l'ai fait pour le subathon de Vagabond et Bean, un grand merci à eux.
 
 Si tu veux me payer un café, c'est par là : [Ko-fi](https://ko-fi.com/jesusart).
 
@@ -72,8 +72,8 @@ Relance complètement Balatro (un retour au menu ne suffit pas). Au lancement, u
 
 ## Si ça ne marche pas
 
-- **Le mod n'apparaît pas** : vérifie que tu n'as pas un dossier en trop (`Mods\VagaBeanMod\VagaBeanMod\`). `mod.lua`, `manifest.json` et `lovely.toml` doivent être directement dans `Mods\VagaBeanMod\`.
-- **Le jeu plante au lancement** : vérifie ta version de Steamodded. Il te faut au moins `1.0.0~BETA-1814a` ; une vieille `1620a` faisait planter le jeu. `26.1002.0` est celle que je recommande.
+- **Le mod n'apparaît pas** : vérifiez que vous n'avez pas un dossier en trop (`Mods\VagaBeanMod\VagaBeanMod\`). `mod.lua`, `manifest.json` et `lovely.toml` doivent être directement dans `Mods\VagaBeanMod\`.
+- **Le jeu plante au lancement** : vérifiez votre version de Steamodded. Il te faut au moins `1.0.0~BETA-1814a` ; une vieille `1620a` faisait planter le jeu. `26.1002.0` est celle que je recommande.
 - **Lovely ne se lance pas** : `winmm.dll` doit être à côté de `Balatro.exe`.
 - **Le contenu multi n'apparaît pas, ou ça coince en PvP** : les deux joueurs doivent avoir VagaBean, la même version, en plus de Balatro Multiplayer et MultiplayerAPI.
 - Et après n'importe quel changement, redémarre complètement le jeu.
